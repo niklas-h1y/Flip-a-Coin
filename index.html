@@ -898,8 +898,8 @@
         // The Gist files contain base64 text, not binary WAV responses.
         let base64 = (await response.text()).trim();
         base64 = base64
-          .replace(/^data:audio\\/wav;base64,/i, "")
-          .replace(/\\s/g, "");
+          .replace(/^data:audio\/wav;base64,/i, "")
+          .replace(/\s/g, "");
         if (!base64) throw new Error(`Empty base64 sound data: ${name}`);
 
         const audio = new Audio(`data:audio/wav;base64,${base64}`);
