@@ -487,6 +487,41 @@
   .achievement-progress { margin: 2px 0 10px; color: var(--muted); font-size: .76rem; }
   .achievement-dialog .achievement-list { margin-top: 0; }
 
+  .achievement-toast-container {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: min( calc(100% - 28px), 360px );
+    pointer-events: none;
+  }
+  .achievement-toast {
+    width: 100%;
+    padding: 11px 16px;
+    border: 1px solid rgba(245, 200, 75, .6);
+    border-radius: 12px;
+    background: #242424;
+    color: var(--gold);
+    box-shadow: 0 8px 28px rgba(0,0,0,.55);
+    text-align: center;
+    font-size: .86rem;
+    font-weight: 800;
+    animation: achievementToastIn .22s ease-out both;
+  }
+  .achievement-toast.removing { animation: achievementToastOut .2s ease-in both; }
+  @keyframes achievementToastIn {
+    from { opacity: 0; transform: translateY(-12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes achievementToastOut {
+    to { opacity: 0; transform: translateY(-10px); }
+  }
+
   .shortcut-hint {
     text-align: center;
     font-size: 0.7rem;
@@ -759,7 +794,7 @@
   </div>
 
   <button class="achievements-button" id="openAchievementsBtn" type="button">
-    <span>🏆 Achievements</span><span class="achievement-button-count" id="achievementButtonCount">0 / 6</span>
+    <span>🏆 Achievements</span><span class="achievement-button-count" id="achievementButtonCount">0 / 13</span>
   </button>
   <div class="achievement-modal-backdrop" id="achievementsModal" role="dialog" aria-modal="true" aria-labelledby="achievementsModalTitle">
     <section class="achievement-dialog">
@@ -767,7 +802,7 @@
         <span class="upgrades-title" id="achievementsModalTitle">Achievements</span>
         <button class="reset-link" id="closeAchievementsBtn" type="button" aria-label="Close achievements">✕ Close</button>
       </div>
-      <div class="achievement-progress" id="achievementCount">0 / 7 unlocked</div>
+      <div class="achievement-progress" id="achievementCount">0 / 13 unlocked</div>
       <div class="achievement-list" id="achievementList">
         <div class="achievement" data-achievement="any"><strong>⚡ Any%</strong><span>Win in 30 seconds or less</span></div>
         <div class="achievement" data-achievement="keyless"><strong>🖱️ Keyless%</strong><span>Win without keyboard shortcuts</span></div>
@@ -900,6 +935,26 @@
     unlockedAchievements[id] = true;
     try { localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(unlockedAchievements)); } catch (e) {}
     renderAchievements();
+
+    let toastContainer = document.getElementById("achievementToastContainer");
+    if (!toastContainer) {
+      toastContainer = document.createElement("div");
+      toastContainer.id = "achievementToastContainer";
+      toastContainer.className = "achievement-toast-container";
+      toastContainer.setAttribute("aria-live", "polite");
+      toastContainer.setAttribute("aria-atomic", "false");
+      document.body.appendChild(toastContainer);
+    }
+    const card = achievementList.querySelector(`[data-achievement="${id}"]`);
+    const title = card?.querySelector("strong")?.textContent || "Achievement";
+    const toast = document.createElement("div");
+    toast.className = "achievement-toast";
+    toast.textContent = `🏆 Achievement unlocked: ${title}`;
+    toastContainer.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add("removing");
+      toast.addEventListener("animationend", () => toast.remove(), { once: true });
+    }, 2800);
   }
 
   function renderAchievements() {
@@ -1289,7 +1344,7 @@
 
     restartStreak = 0;
     if (finalMs < 10000) unlockAchievement("tas");
-    if (finalMs - (state.lastManualFlipAt ?? state.startTime) >= 15000) unlockAchievement("afk");
+    if (state.endTime - (state.lastManualFlipAt ?? state.startTime) >= 15000) unlockAchievement("afk");
     if (finalMs <= 30000) unlockAchievement("any");
     else if (finalMs <= 300000) unlockAchievement("normal");
     else unlockAchievement("slow");
@@ -1388,7 +1443,9 @@
 
   // Mouse/touch use during a run disqualifies the keyboard-only achievement.
   document.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("button")) state.pointerUsed = true;
+    if (e.target.closest("button") && !e.target.closest("#openAchievementsBtn, #achievementsModal")) {
+      state.pointerUsed = true;
+    }
   }, true);
 
   // Achievements dialog
