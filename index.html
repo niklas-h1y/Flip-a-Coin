@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Edge Speedrun Simulator</title>
+<style>
+  :root {
+    --bg: #111111;
+    --card: #1b1b1b;
+    --panel: #242424;
+    --panel-hover: #2d2d2d;
+    --border: #2f2f2f;
+    --gold: #f5c84b;
+    --gold-dark: #b98916;
+    --gold-text: #141414;
+    --green: #38d379;
+    --cyan: #4cc9f0;
+    --text: #f3f3f3;
+    --muted: #9a9a9a;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+    overflow-x: hidden;
+  }
+
+  .app {
+    width: 100%;
+    max-width: 460px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px 18px 22px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    position: relative;
+  }
+
+  .header {
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  .subtitle {
+    font-size: 0.84rem;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+
+  .odds-pill {
+    display: inline-block;
+    margin-top: 6px;
+    background: rgba(245, 200, 75, 0.12);
+    border: 1px solid rgba(245, 200, 75, 0.35);
+    color: var(--gold);
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+  }
+
+  .timer-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin-bottom: 10px;
+  }
+
+  .timer-box {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .timer-box.right {
+    align-items: flex-end;
+  }
+
+  .stat-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .timer-val {
+    font-variant-numeric: tabular-nums;
+    font-size: 1.32rem;
+    font-weight: 800;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  .timer-val.running {
+    color: var(--gold);
+  }
+
+  .timer-val.pb {
+    color: var(--green);
+  }
+
+  .stage {
+    position: relative;
+    height: 152px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    perspective: 900px;
+    margin: 2px 0 4px;
+  }
+
+  .coin-wrapper {
+    width: 104px;
+    height: 104px;
+    position: relative;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .coin {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    will-change: transform;
+  }
+
+  .coin-face {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    backface-visibility: hidden;
+    border: 4px solid #d49d1a;
+    background: radial-gradient(circle at 30% 30%, #ffe07d, #f5c84b 58%, #c99115 100%);
+    box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.45);
+    color: #3a2700;
+    font-weight: 900;
+  }
+
+  .coin-face.heads {
+    transform: translateZ(7px);
+  }
+
+  .coin-face.tails {
+    transform: rotateY(180deg) translateZ(7px);
+    background: radial-gradient(circle at 30% 30%, #f8d66d, #e4b234 58%, #b37d0e 100%);
+  }
+
+  .coin-letter {
+    font-size: 2.15rem;
+    line-height: 1;
+  }
+
+  .coin-tag {
+    font-size: 0.6rem;
+    letter-spacing: 0.12em;
+    margin-top: 3px;
+    opacity: 0.85;
+  }
+
+  .coin-edge-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: repeating-linear-gradient(
+      90deg,
+      #a87610 0px,
+      #f6ca52 3px,
+      #8b5e08 6px
+    );
+    border: 2px solid #96660b;
+    pointer-events: none;
+  }
+
+  .shadow {
+    width: 78px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 75%);
+    margin-top: 12px;
+    transform: scale(1);
+    will-change: transform, opacity;
+  }
+
+  .result-line {
+    text-align: center;
+    font-size: 0.96rem;
+    font-weight: 700;
+    min-height: 22px;
+    margin-bottom: 10px;
+    color: var(--gold);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 8px 6px;
+    text-align: center;
+  }
+
+  .stat-card .stat-val {
+    font-variant-numeric: tabular-nums;
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin-top: 2px;
+  }
+
+  .stat-card.flips-card .stat-val {
+    color: var(--gold);
+  }
+
+  .btn-flip {
+    width: 100%;
+    background: var(--gold);
+    color: var(--gold-text);
+    border: none;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font-size: 1.04rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 4px 0 var(--gold-dark);
+    transition: transform 0.06s ease, filter 0.12s ease;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .btn-flip:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--gold-dark);
+  }
+
+  .btn-flip:disabled {
+    opacity: 0.72;
+    cursor: default;
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .btn-flip .kbd {
+    border-color: rgba(20, 20, 20, 0.35);
+    background: rgba(20, 20, 20, 0.14);
+    color: #141414;
+  }
+
+  .upgrades-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .upgrades-title {
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .reset-link {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .reset-link:hover {
+    color: var(--text);
+    border-color: #4a4a4a;
+  }
+
+  .upgrades-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .upg-btn {
+    width: 100%;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 13px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.06s ease;
+  }
+
+  .upg-btn:hover:not(:disabled) {
+    background: var(--panel-hover);
+    border-color: #444;
+  }
+
+  .upg-btn:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .upg-btn:disabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+  }
+
+  .upg-btn.maxed {
+    opacity: 0.78;
+    border-color: rgba(56, 211, 121, 0.35);
+  }
+
+  .upg-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 8px;
+  }
+
+  .upg-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .upg-name {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .upg-lvl {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--gold);
+    background: rgba(245, 200, 75, 0.12);
+    padding: 1px 6px;
+    border-radius: 6px;
+  }
+
+  .upg-desc {
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+
+  .upg-cost {
+    flex-shrink: 0;
+    background: #171717;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    color: var(--gold);
+    font-variant-numeric: tabular-nums;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .upg-btn.maxed .upg-cost {
+    color: var(--green);
+    border-color: rgba(56, 211, 121, 0.3);
+  }
+
+  .shortcut-hint {
+    text-align: center;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  /* Victory Overlay */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.82);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 50;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal {
+    width: 100%;
+    max-width: 420px;
+    background: #1a1a1a;
+    border: 1px solid #353535;
+    border-radius: 22px;
+    padding: 22px 20px;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    animation: popIn 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.9); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .badge-win {
+    display: inline-block;
+    background: rgba(56, 211, 121, 0.14);
+    border: 1px solid rgba(56, 211, 121, 0.45);
+    color: var(--green);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin-bottom: 8px;
+  }
+
+  .modal-title {
+    font-size: 1.5rem;
+    font-weight: 900;
+    margin-bottom: 12px;
+  }
+
+  .final-time-box {
+    background: rgba(56, 211, 121, 0.08);
+    border: 1px solid rgba(56, 211, 121, 0.35);
+    border-radius: 16px;
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+
+  .final-time-label {
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    color: var(--muted);
+  }
+
+  .final-time-val {
+    font-variant-numeric: tabular-nums;
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: var(--green);
+    line-height: 1.15;
+    margin: 2px 0;
+  }
+
+  .pb-tag {
+    display: inline-block;
+    background: var(--gold);
+    color: #141414;
+    font-size: 0.68rem;
+    font-weight: 900;
+    padding: 2px 9px;
+    border-radius: 999px;
+    margin-top: 2px;
+  }
+
+  .summary-table {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    text-align: left;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    font-size: 0.86rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .summary-row:last-child {
+    border-bottom: none;
+  }
+
+  .summary-key {
+    color: var(--muted);
+  }
+
+  .summary-val {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: var(--text);
+  }
+
+  .summary-val.split {
+    color: var(--cyan);
+  }
+
+  .summary-val.gold {
+    color: var(--gold);
+  }
+
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 60;
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    .kbd, .shortcut-hint {
+      display: none;
+    }
+  }
+</style>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <meta name="theme-color" content="#000000" />
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<div class="app">
+  <div class="header">
+    <div class="title">Edge Speedrun Simulator</div>
+    <div class="subtitle">Land on the coin's edge as fast as possible</div>
+    <div class="odds-pill" id="oddsBadge">Edge Odds: 1 in 6,000 per roll</div>
+  </div>
+
+  <div class="timer-bar">
+    <div class="timer-box">
+      <span class="stat-label">Run Time</span>
+      <span class="timer-val" id="timerDisplay">00:00.00</span>
+    </div>
+    <div class="timer-box right">
+      <span class="stat-label">Personal Best</span>
+      <span class="timer-val pb" id="pbDisplay">--:--.--</span>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="coin-wrapper" id="coinWrapper">
+      <div class="coin" id="coin">
+        <div class="coin-face heads">
+          <span class="coin-letter">H</span>
+          <span class="coin-tag">HEADS</span>
+        </div>
+        <div class="coin-face tails">
+          <span class="coin-letter">T</span>
+          <span class="coin-tag">TAILS</span>
+        </div>
+      </div>
+    </div>
+    <div class="shadow" id="coinShadow"></div>
+  </div>
+
+  <div class="result-line" id="resultText">Press Flip Coin or Space to start</div>
+
+  <div class="stats-grid">
+    <div class="stat-card flips-card">
+      <div class="stat-label">Flips Bank</div>
+      <div class="stat-val" id="flipsDisplay">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Heads</div>
+      <div class="stat-val" id="headsDisplay">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Tails</div>
+      <div class="stat-val" id="tailsDisplay">0</div>
+    </div>
+  </div>
+
+  <button class="btn-flip" id="flipBtn">
+    <span>Flip Coin (+1 Flip)</span>
+    <span class="kbd">Space</span>
+  </button>
+
+  <div class="upgrades-header">
+    <span class="upgrades-title">Speedrun Upgrades</span>
+    <button class="reset-link" id="restartBtn" title="Restart Run (R)">
+      <span>Restart Run</span>
+      <span class="kbd">R</span>
+    </button>
+  </div>
+
+  <div class="upgrades-list">
+    <button class="upg-btn" id="upgSpeed">
+      <div class="upg-info">
+        <div class="upg-name-row">
+          <span class="kbd">1</span>
+          <span class="upg-name">Flip Speed</span>
+          <span class="upg-lvl" id="speedLvl">Lv 1 / 10</span>
+        </div>
+        <div class="upg-desc" id="speedDesc">Toss duration: 0.65s → 0.54s</div>
+      </div>
+      <div class="upg-cost" id="speedCost">3 Flips</div>
+    </button>
+
+    <button class="upg-btn" id="upgMult">
+      <div class="upg-info">
+        <div class="upg-name-row">
+          <span class="kbd">2</span>
+          <span class="upg-name">Flips Multiplier</span>
+          <span class="upg-lvl" id="multLvl">1x</span>
+        </div>
+        <div class="upg-desc" id="multDesc">+1 Flip & 1 Edge roll per toss → 2x</div>
+      </div>
+      <div class="upg-cost" id="multCost">4 Flips</div>
+    </button>
+
+    <button class="upg-btn" id="upgLuck">
+      <div class="upg-info">
+        <div class="upg-name-row">
+          <span class="kbd">3</span>
+          <span class="upg-name">Edge Luck</span>
+          <span class="upg-lvl" id="luckLvl">Lv 0 / 12</span>
+        </div>
+        <div class="upg-desc" id="luckDesc">Improve odds: 1 in 6,000 → 1 in 4,000</div>
+      </div>
+      <div class="upg-cost" id="luckCost">7 Flips</div>
+    </button>
+
+    <button class="upg-btn" id="upgAuto">
+      <div class="upg-info">
+        <div class="upg-name-row">
+          <span class="kbd">4</span>
+          <span class="upg-name">Auto Flipper</span>
+          <span class="upg-lvl" id="autoLvl">Locked</span>
+        </div>
+        <div class="upg-desc">Automatically flips continuously (One-time)</div>
+      </div>
+      <div class="upg-cost" id="autoCost">22 Flips</div>
+    </button>
+  </div>
+
+  <div class="shortcut-hint">Hotkeys: Space = Flip • 1–4 = Buy Upgrade • R = Restart Run</div>
+</div>
+
+<!-- Victory Modal -->
+<div class="modal-backdrop" id="winModal">
+  <div class="modal">
+    <div class="badge-win">EDGE LANDED!</div>
+    <div class="modal-title">Speedrun Complete</div>
+
+    <div class="final-time-box">
+      <div class="final-time-label">FINAL COMPLETION TIME</div>
+      <div class="final-time-val" id="modalTime">00:00.00</div>
+      <div class="pb-tag" id="modalPbBadge" style="display:none;">NEW PERSONAL BEST!</div>
+    </div>
+
+    <div class="summary-table">
+      <div class="summary-row">
+        <span class="summary-key">Completion Time</span>
+        <span class="summary-val gold" id="sumTime">00:00.00</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">Auto Flipper Split</span>
+        <span class="summary-val split" id="sumAutoSplit">Not bought</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">1-in-1,000 Odds Split</span>
+        <span class="summary-val split" id="sumLuckSplit">Not reached</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">Heads Flipped</span>
+        <span class="summary-val" id="sumHeads">0</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">Tails Flipped</span>
+        <span class="summary-val" id="sumTails">0</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">Total Rolls Needed</span>
+        <span class="summary-val" id="sumRolls">0</span>
+      </div>
+      <div class="summary-row">
+        <span class="summary-key">Final Edge Odds</span>
+        <span class="summary-val" id="sumOdds">1 in 6,000</span>
+      </div>
+    </div>
+
+    <button class="btn-flip" id="newRunBtn" style="margin-bottom:0;">
+      <span>Start New Speedrun</span>
+      <span class="kbd">R</span>
+    </button>
+  </div>
+</div>
+
+<script>
+(() => {
+  const LUCK_DENOMS = [
+    6000, 4000, 2600, 1700, 1100, 750,
+    500, 340, 230, 160, 115, 85, 70
+  ];
+
+  const SPEED_DURATIONS = [
+    650, 540, 440, 360, 290, 235, 190, 155, 130, 110
+  ];
+
+  const PB_KEY = "edge_speedrun_pb_v4";
+  let personalBest = null;
+  try {
+    const saved = localStorage.getItem(PB_KEY);
+    if (saved && !isNaN(Number(saved))) personalBest = Number(saved);
+  } catch (e) {}
+
+  let state = {};
+  let timerRaf = null;
+  let autoTimeout = null;
+  let currentYRot = 0;
+
+  const coin = document.getElementById("coin");
+  const coinWrapper = document.getElementById("coinWrapper");
+  const coinShadow = document.getElementById("coinShadow");
+  const timerDisplay = document.getElementById("timerDisplay");
+  const pbDisplay = document.getElementById("pbDisplay");
+  const oddsBadge = document.getElementById("oddsBadge");
+  const resultText = document.getElementById("resultText");
+  const flipsDisplay = document.getElementById("flipsDisplay");
+  const headsDisplay = document.getElementById("headsDisplay");
+  const tailsDisplay = document.getElementById("tailsDisplay");
+  const flipBtn = document.getElementById("flipBtn");
+  const restartBtn = document.getElementById("restartBtn");
+
+  const upgSpeed = document.getElementById("upgSpeed");
+  const speedLvl = document.getElementById("speedLvl");
+  const speedDesc = document.getElementById("speedDesc");
+  const speedCost = document.getElementById("speedCost");
+
+  const upgMult = document.getElementById("upgMult");
+  const multLvl = document.getElementById("multLvl");
+  const multDesc = document.getElementById("multDesc");
+  const multCost = document.getElementById("multCost");
+
+  const upgLuck = document.getElementById("upgLuck");
+  const luckLvl = document.getElementById("luckLvl");
+  const luckDesc = document.getElementById("luckDesc");
+  const luckCost = document.getElementById("luckCost");
+
+  const upgAuto = document.getElementById("upgAuto");
+  const autoLvl = document.getElementById("autoLvl");
+  const autoCost = document.getElementById("autoCost");
+
+  const winModal = document.getElementById("winModal");
+  const modalTime = document.getElementById("modalTime");
+  const modalPbBadge = document.getElementById("modalPbBadge");
+  const sumTime = document.getElementById("sumTime");
+  const sumAutoSplit = document.getElementById("sumAutoSplit");
+  const sumLuckSplit = document.getElementById("sumLuckSplit");
+  const sumHeads = document.getElementById("sumHeads");
+  const sumTails = document.getElementById("sumTails");
+  const sumRolls = document.getElementById("sumRolls");
+  const sumOdds = document.getElementById("sumOdds");
+  const newRunBtn = document.getElementById("newRunBtn");
+
+  // Build 14 ribbed edge slices for 3D thickness
+  function buildCoinThickness() {
+    const layers = 14;
+    for (let i = 0; i < layers; i++) {
+      const z = -6 + (i * 12) / (layers - 1);
+      const layer = document.createElement("div");
+      layer.className = "coin-edge-layer";
+      layer.style.transform = `translateZ(${z.toFixed(2)}px)`;
+      coin.appendChild(layer);
+    }
+  }
+  buildCoinThickness();
+
+  function formatTime(ms) {
+    const totalCs = Math.floor(ms / 10);
+    const cs = totalCs % 100;
+    const totalSec = Math.floor(totalCs / 100);
+    const sec = totalSec % 60;
+    const min = Math.floor(totalSec / 60);
+    return `${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
+  }
+
+  function getSpeedCost() {
+    return Math.round(3 * Math.pow(1.62, state.speedLevel - 1));
+  }
+
+  function getMultCost() {
+    return Math.round(4 * Math.pow(1.75, state.multLevel - 1));
+  }
+
+  function getLuckCost() {
+    return Math.round(7 * Math.pow(1.72, state.luckLevel));
+  }
+
+  const AUTO_COST = 22;
+
+  function getElapsedMs() {
+    if (!state.started) return 0;
+    if (state.finished) return state.endTime - state.startTime;
+    return performance.now() - state.startTime;
+  }
+
+  function startTimerIfNeeded() {
+    if (!state.started) {
+      state.started = true;
+      state.startTime = performance.now();
+      timerDisplay.classList.add("running");
+      tickTimer();
+    }
+  }
+
+  function tickTimer() {
+    if (!state.started || state.finished) return;
+    timerDisplay.textContent = formatTime(performance.now() - state.startTime);
+    timerRaf = requestAnimationFrame(tickTimer);
+  }
+
+  function resetRun() {
+    if (timerRaf) cancelAnimationFrame(timerRaf);
+    if (autoTimeout) clearTimeout(autoTimeout);
+
+    state = {
+      flips: 0,
+      heads: 0,
+      tails: 0,
+      totalRolls: 0,
+      speedLevel: 1,
+      multLevel: 1,
+      luckLevel: 0,
+      autoBought: false,
+      autoSplitMs: null,
+      luck1kSplitMs: null,
+      started: false,
+      finished: false,
+      isFlipping: false,
+      startTime: 0,
+      endTime: 0
+    };
+
+    currentYRot = 0;
+    coin.getAnimations().forEach(a => a.cancel());
+    coinWrapper.getAnimations().forEach(a => a.cancel());
+    coinShadow.getAnimations().forEach(a => a.cancel());
+    coin.style.transform = "rotateY(0deg)";
+    coinWrapper.style.transform = "translateY(0px)";
+    coinShadow.style.transform = "scale(1)";
+    coinShadow.style.opacity = "0.75";
+
+    timerDisplay.textContent = "00:00.00";
+    timerDisplay.classList.remove("running");
+    pbDisplay.textContent = personalBest !== null ? formatTime(personalBest) : "--:--.--";
+    resultText.textContent = "Press Flip Coin or Space to start";
+    resultText.style.color = "var(--gold)";
+    flipBtn.disabled = false;
+    winModal.classList.remove("open");
+
+    renderUI();
+  }
+
+  function renderUI() {
+    const denom = LUCK_DENOMS[state.luckLevel];
+    oddsBadge.textContent = `Edge Odds: 1 in ${denom.toLocaleString()} per roll`;
+
+    flipsDisplay.textContent = state.flips.toLocaleString();
+    headsDisplay.textContent = state.heads.toLocaleString();
+    tailsDisplay.textContent = state.tails.toLocaleString();
+
+    const mult = state.multLevel;
+    flipBtn.querySelector("span:first-child").textContent = `Flip Coin (+${mult} Flip${mult > 1 ? "s" : ""})`;
+
+    // Speed upgrade
+    const maxSpeed = SPEED_DURATIONS.length;
+    speedLvl.textContent = `Lv ${state.speedLevel} / ${maxSpeed}`;
+    if (state.speedLevel >= maxSpeed) {
+      speedDesc.textContent = `Max speed (${(SPEED_DURATIONS[maxSpeed - 1] / 1000).toFixed(2)}s)`;
+      speedCost.textContent = "MAXED";
+      upgSpeed.disabled = true;
+      upgSpeed.classList.add("maxed");
+    } else {
+      const curSec = (SPEED_DURATIONS[state.speedLevel - 1] / 1000).toFixed(2);
+      const nextSec = (SPEED_DURATIONS[state.speedLevel] / 1000).toFixed(2);
+      speedDesc.textContent = `Toss duration: ${curSec}s → ${nextSec}s`;
+      const c = getSpeedCost();
+      speedCost.textContent = `${c} Flips`;
+      upgSpeed.disabled = state.flips < c || state.finished;
+      upgSpeed.classList.remove("maxed");
+    }
+
+    // Multiplier upgrade
+    multLvl.textContent = `${state.multLevel}x`;
+    multDesc.textContent = `+${state.multLevel} Flip & ${state.multLevel} roll${state.multLevel > 1 ? "s" : ""}/toss → ${state.multLevel + 1}x`;
+    const mc = getMultCost();
+    multCost.textContent = `${mc.toLocaleString()} Flips`;
+    upgMult.disabled = state.flips < mc || state.finished;
+
+    // Luck upgrade
+    const maxLuck = LUCK_DENOMS.length - 1;
+    luckLvl.textContent = `Lv ${state.luckLevel} / ${maxLuck}`;
+    if (state.luckLevel >= maxLuck) {
+      luckDesc.textContent = `Max luck (1 in ${LUCK_DENOMS[maxLuck]} odds)`;
+      luckCost.textContent = "MAXED";
+      upgLuck.disabled = true;
+      upgLuck.classList.add("maxed");
+    } else {
+      const curD = LUCK_DENOMS[state.luckLevel].toLocaleString();
+      const nextD = LUCK_DENOMS[state.luckLevel + 1].toLocaleString();
+      luckDesc.textContent = `Improve odds: 1 in ${curD} → 1 in ${nextD}`;
+      const lc = getLuckCost();
+      luckCost.textContent = `${lc.toLocaleString()} Flips`;
+      upgLuck.disabled = state.flips < lc || state.finished;
+      upgLuck.classList.remove("maxed");
+    }
+
+    // Auto Flipper
+    if (state.autoBought) {
+      autoLvl.textContent = "Active";
+      autoCost.textContent = "OWNED";
+      upgAuto.disabled = true;
+      upgAuto.classList.add("maxed");
+    } else {
+      autoLvl.textContent = "Locked";
+      autoCost.textContent = `${AUTO_COST} Flips`;
+      upgAuto.disabled = state.flips < AUTO_COST || state.finished;
+      upgAuto.classList.remove("maxed");
+    }
+  }
+
+  function buySpeed() {
+    if (state.finished || state.speedLevel >= SPEED_DURATIONS.length) return;
+    const cost = getSpeedCost();
+    if (state.flips < cost) return;
+    state.flips -= cost;
+    state.speedLevel++;
+    renderUI();
+  }
+
+  function buyMult() {
+    if (state.finished) return;
+    const cost = getMultCost();
+    if (state.flips < cost) return;
+    state.flips -= cost;
+    state.multLevel++;
+    renderUI();
+  }
+
+  function buyLuck() {
+    if (state.finished || state.luckLevel >= LUCK_DENOMS.length - 1) return;
+    const cost = getLuckCost();
+    if (state.flips < cost) return;
+    state.flips -= cost;
+    state.luckLevel++;
+    if (state.luck1kSplitMs === null && LUCK_DENOMS[state.luckLevel] <= 1000) {
+      state.luck1kSplitMs = getElapsedMs();
+    }
+    renderUI();
+  }
+
+  function buyAuto() {
+    if (state.finished || state.autoBought || state.flips < AUTO_COST) return;
+    state.flips -= AUTO_COST;
+    state.autoBought = true;
+    state.autoSplitMs = getElapsedMs();
+    renderUI();
+    if (!state.isFlipping) {
+      triggerFlip();
+    }
+  }
+
+  function triggerFlip() {
+    if (state.isFlipping || state.finished) return;
+    startTimerIfNeeded();
+    state.isFlipping = true;
+    flipBtn.disabled = true;
+
+    const denom = LUCK_DENOMS[state.luckLevel];
+    const rollsThisToss = state.multLevel;
+
+    let hitEdge = false;
+    let tossHeads = 0;
+    let tossTails = 0;
+    let rollsExecuted = 0;
+
+    for (let i = 0; i < rollsThisToss; i++) {
+      rollsExecuted++;
+      if (Math.random() < 1 / denom) {
+        hitEdge = true;
+        break;
+      } else if (Math.random() < 0.5) {
+        tossHeads++;
+      } else {
+        tossTails++;
+      }
+    }
+
+    const duration = SPEED_DURATIONS[state.speedLevel - 1];
+    const baseSpins = duration > 320 ? 720 : 360;
+
+    let targetMod;
+    if (hitEdge) {
+      targetMod = 90;
+    } else if (tossHeads >= tossTails) {
+      targetMod = 0;
+    } else {
+      targetMod = 180;
+    }
+
+    const currentMod = ((currentYRot % 360) + 360) % 360;
+    let delta = targetMod - currentMod;
+    if (delta < 0) delta += 360;
+    const nextYRot = currentYRot + baseSpins + delta;
+
+    coin.animate(
+      [
+        { transform: `rotateY(${currentYRot}deg)` },
+        { transform: `rotateY(${nextYRot}deg)` }
+      ],
+      { duration, easing: "cubic-bezier(0.22, 0.85, 0.36, 1)", fill: "forwards" }
+    );
+
+    coinWrapper.animate(
+      [
+        { transform: "translateY(0px) scale(1)" },
+        { transform: "translateY(-36px) scale(1.08)", offset: 0.48 },
+        { transform: "translateY(0px) scale(1)" }
+      ],
+      { duration, easing: "ease-in-out", fill: "forwards" }
+    );
+
+    coinShadow.animate(
+      [
+        { transform: "scale(1)", opacity: 0.75 },
+        { transform: "scale(0.55)", opacity: 0.3, offset: 0.48 },
+        { transform: "scale(1)", opacity: 0.75 }
+      ],
+      { duration, easing: "ease-in-out", fill: "forwards" }
+    );
+
+    setTimeout(() => {
+      currentYRot = nextYRot;
+      state.isFlipping = false;
+      state.heads += tossHeads;
+      state.tails += tossTails;
+      state.totalRolls += rollsExecuted;
+
+      if (hitEdge) {
+        handleEdgeWin();
+        return;
+      }
+
+      state.flips += rollsThisToss;
+      flipBtn.disabled = false;
+
+      if (rollsThisToss === 1) {
+        resultText.textContent = tossHeads === 1 ? "Result: Heads (+1 Flip)" : "Result: Tails (+1 Flip)";
+      } else {
+        resultText.textContent = `+${rollsThisToss} Flips (${tossHeads}H / ${tossTails}T)`;
+      }
+
+      renderUI();
+
+      if (state.autoBought && !state.finished) {
+        autoTimeout = setTimeout(triggerFlip, 18);
+      }
+    }, duration);
+  }
+
+  function handleEdgeWin() {
+    state.finished = true;
+    state.endTime = performance.now();
+    if (timerRaf) cancelAnimationFrame(timerRaf);
+    if (autoTimeout) clearTimeout(autoTimeout);
+
+    const finalMs = state.endTime - state.startTime;
+    const formatted = formatTime(finalMs);
+
+    timerDisplay.textContent = formatted;
+    timerDisplay.classList.remove("running");
+    resultText.textContent = "EDGE LANDED!";
+    resultText.style.color = "var(--green)";
+    flipBtn.disabled = true;
+
+    let isNewPb = false;
+    if (personalBest === null || finalMs < personalBest) {
+      personalBest = finalMs;
+      isNewPb = true;
+      try {
+        localStorage.setItem(PB_KEY, String(personalBest));
+      } catch (e) {}
+    }
+
+    pbDisplay.textContent = formatTime(personalBest);
+    modalTime.textContent = formatted;
+    sumTime.textContent = formatted;
+    modalPbBadge.style.display = isNewPb ? "inline-block" : "none";
+
+    sumAutoSplit.textContent = state.autoSplitMs !== null ? formatTime(state.autoSplitMs) : "Not bought";
+    sumLuckSplit.textContent = state.luck1kSplitMs !== null ? formatTime(state.luck1kSplitMs) : "Not reached";
+    sumHeads.textContent = state.heads.toLocaleString();
+    sumTails.textContent = state.tails.toLocaleString();
+    sumRolls.textContent = state.totalRolls.toLocaleString();
+    sumOdds.textContent = `1 in ${LUCK_DENOMS[state.luckLevel].toLocaleString()}`;
+
+    renderUI();
+    launchConfetti();
+    winModal.classList.add("open");
+  }
+
+  // Confetti celebration
+  function launchConfetti() {
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    const colors = ["#f5c84b", "#38d379", "#4cc9f0", "#ffffff", "#ff6b6b"];
+    const particles = Array.from({ length: 95 }, () => ({
+      x: canvas.width / 2,
+      y: canvas.height / 2 - 40,
+      vx: (Math.random() - 0.5) * 14,
+      vy: (Math.random() - 0.75) * 14,
+      size: Math.random() * 7 + 4,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.25
+    }));
+
+    let frame = 0;
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.34;
+        p.rot += p.vrot;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      frame++;
+      if (frame < 110) {
+        requestAnimationFrame(animateConfetti);
+      } else {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+    }
+    animateConfetti();
+  }
+
+  // Button listeners
+  flipBtn.addEventListener("click", triggerFlip);
+  restartBtn.addEventListener("click", resetRun);
+  newRunBtn.addEventListener("click", resetRun);
+
+  upgSpeed.addEventListener("click", buySpeed);
+  upgMult.addEventListener("click", buyMult);
+  upgLuck.addEventListener("click", buyLuck);
+  upgAuto.addEventListener("click", buyAuto);
+
+  // Speedrunner Keyboard Shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const key = e.key.toLowerCase();
+
+    if (e.code === "Space") {
+      e.preventDefault();
+      if (!state.finished) {
+        triggerFlip();
+      }
+    } else if (key === "r") {
+      e.preventDefault();
+      resetRun();
+    } else if (!state.finished) {
+      if (key === "1") {
+        e.preventDefault();
+        buySpeed();
+      } else if (key === "2") {
+        e.preventDefault();
+        buyMult();
+      } else if (key === "3") {
+        e.preventDefault();
+        buyLuck();
+      } else if (key === "4") {
+        e.preventDefault();
+        buyAuto();
+      }
+    }
+  });
+
+  resetRun();
+})();
+</script>
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(console.error);
+    });
+  }
+</script>
+</body>
+</html>
