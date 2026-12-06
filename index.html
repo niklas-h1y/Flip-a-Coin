@@ -888,30 +888,44 @@
     upgrade: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Upgrade.wav"
   };
   const sounds = {};
-  Object.entries(SOUND_URLS).forEach(async ([name, url]) => {
-    try {
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Sound fetch failed (${response.status}): ${name}`);
-      const wavBlob = await response.blob();
-      const objectUrl = URL.createObjectURL(wavBlob);
-      const audio = new Audio(objectUrl);
-      audio.preload = "auto";
-      sounds[name] = audio;
-    } catch (error) {
-      console.warn(`Could not load ${name} sound:`, error);
-    }
+  const soundLoads = {};
+  Object.entries(SOUND_URLS).forEach(([name, url]) => {
+    soundLoads[name] = (async () => {
+      try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Sound fetch failed (${response.status}): ${name}`);
+
+        // The Gist files contain base64 text, not binary WAV responses.
+        let base64 = (await response.text()).trim();
+        base64 = base64
+          .replace(/^data:audio\\/wav;base64,/i, "")
+          .replace(/\\s/g, "");
+        if (!base64) throw new Error(`Empty base64 sound data: ${name}`);
+
+        const audio = new Audio(`data:audio/wav;base64,${base64}`);
+        audio.preload = "auto";
+        sounds[name] = audio;
+      } catch (error) {
+        console.warn(`Could not load ${name} sound:`, error);
+      }
+    })();
   });
 
   function playSound(name) {
-    const audio = sounds[name];
-    if (!audio) return;
-    try {
-      audio.currentTime = 0;
-      const playback = audio.play();
-      if (playback?.catch) playback.catch(error => console.warn(`Could not play ${name} sound:`, error));
-    } catch (error) {
-      console.warn(`Could not play ${name} sound:`, error);
-    }
+    const play = () => {
+      const audio = sounds[name];
+      if (!audio) return;
+      try {
+        audio.currentTime = 0;
+        const playback = audio.play();
+        if (playback?.catch) playback.catch(error => console.warn(`Could not play ${name} sound:`, error));
+      } catch (error) {
+        console.warn(`Could not play ${name} sound:`, error);
+      }
+    };
+
+    if (sounds[name]) play();
+    else if (soundLoads[name]) soundLoads[name].then(play);
   }
 
   const LUCK_DENOMS = [
