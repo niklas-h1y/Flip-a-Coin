@@ -781,6 +781,7 @@
         <div class="achievement" data-achievement="tas"><strong>⏱️ TAS%</strong><span>Finish a run in under 10.00 seconds</span></div>
         <div class="achievement" data-achievement="ragequit"><strong>💢 RageQuit%</strong><span>Restart 10 times in a row without finishing</span></div>
         <div class="achievement" data-achievement="afk"><strong>💤 AFK%</strong><span>Win without manually flipping for at least 15 seconds</span></div>
+        <div class="achievement" data-achievement="nan"><strong>🧮 NaN%</strong><span>Detect a NaN value in saved game data</span></div>
       </div>
     </section>
   </div>
@@ -862,11 +863,37 @@
   let restartStreak = 0;
 
   const ACHIEVEMENTS_KEY = "edge_speedrun_achievements_v1";
-  const achievementNames = ["any", "keyless", "f12", "normal", "slow", "keys", "completion", "low", "leastUpgrades", "tas", "ragequit", "afk"];
+  const achievementNames = ["any", "keyless", "f12", "normal", "slow", "keys", "completion", "low", "leastUpgrades", "tas", "ragequit", "afk", "nan"];
   let unlockedAchievements = {};
   try { unlockedAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || "{}") || {}; } catch (e) {}
   const achievementList = document.getElementById("achievementList");
   const achievementCount = document.getElementById("achievementCount");
+
+  function checkNaNAchievement() {
+    // Check the actual personal-best and achievement keys, plus legacy flip keys.
+    const keysToCheck = [PB_KEY, "edge_flips", ACHIEVEMENTS_KEY, "edge_achievements"];
+
+    for (const key of keysToCheck) {
+      let raw;
+      try { raw = localStorage.getItem(key); } catch (e) { continue; }
+      if (raw === null) continue;
+
+      if (raw === "NaN" || raw.includes("NaN")) {
+        unlockAchievement("nan");
+
+        // Remove a corrupted personal-best value so it cannot affect the display.
+        if (key === PB_KEY) {
+          try { localStorage.removeItem(key); } catch (e) {}
+          personalBest = null;
+          const pb = document.getElementById("pbDisplay");
+          if (pb) pb.textContent = "--:--.--";
+        }
+      }
+    }
+  }
+
+  window.addEventListener("load", checkNaNAchievement);
+  window.addEventListener("storage", checkNaNAchievement);
 
   function unlockAchievement(id) {
     if (!achievementNames.includes(id) || unlockedAchievements[id]) return;
