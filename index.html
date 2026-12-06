@@ -1132,13 +1132,6 @@
       upgAuto.classList.remove("maxed");
     }
 
-    // 100%: own the auto flipper, max speed and luck, and buy the multiplier upgrade.
-    if (state.autoBought &&
-        state.speedLevel >= SPEED_DURATIONS.length &&
-        state.luckLevel >= LUCK_DENOMS.length - 1 &&
-        state.multLevel >= 2) {
-      unlockAchievement("completion");
-    }
   }
 
   function buySpeed() {
@@ -1304,6 +1297,18 @@
     if (state.keyboardShortcutUsed && !state.pointerUsed) unlockAchievement("keys");
     if (state.upgradesBoughtCount === 0) unlockAchievement("low");
     if (state.upgradesBoughtCount >= 1 && state.upgradesBoughtCount <= 3) unlockAchievement("leastUpgrades");
+
+    // 100% requires a completed run, every other achievement, and every upgrade.
+    const allOtherAchievementsUnlocked = achievementNames
+      .filter(id => id !== "completion")
+      .every(id => !!unlockedAchievements[id]);
+    const allUpgradesMaxed = state.autoBought &&
+      state.speedLevel >= SPEED_DURATIONS.length &&
+      state.luckLevel >= LUCK_DENOMS.length - 1 &&
+      state.multLevel >= 2;
+    if (allOtherAchievementsUnlocked && allUpgradesMaxed) {
+      unlockAchievement("completion");
+    }
 
     timerDisplay.textContent = formatted;
     timerDisplay.classList.remove("running");
