@@ -425,6 +425,19 @@
     border-color: rgba(56, 211, 121, 0.3);
   }
 
+  .achievements {
+    margin-top: 14px;
+    padding: 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+  .achievement-list { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 9px; }
+  .achievement { padding: 8px; border: 1px solid var(--border); border-radius: 9px; opacity: .48; }
+  .achievement.unlocked { opacity: 1; border-color: rgba(245,200,75,.55); background: rgba(245,200,75,.07); }
+  .achievement strong { display: block; font-size: .78rem; color: var(--gold); }
+  .achievement span { display: block; color: var(--muted); font-size: .67rem; margin-top: 3px; }
+
   .shortcut-hint {
     text-align: center;
     font-size: 0.7rem;
@@ -696,6 +709,17 @@
     </button>
   </div>
 
+  <section class="achievements" aria-label="Achievements">
+    <div class="upgrades-header"><span class="upgrades-title">Achievements</span><span class="stat-label" id="achievementCount">0 / 6</span></div>
+    <div class="achievement-list" id="achievementList">
+      <div class="achievement" data-achievement="any"><strong>⚡ Any%</strong><span>Win in 30 seconds or less</span></div>
+      <div class="achievement" data-achievement="keyless"><strong>🖱️ Keyless%</strong><span>Win without keyboard shortcuts</span></div>
+      <div class="achievement" data-achievement="f12"><strong>🕵️ F12%</strong><span>Press F12 during a run</span></div>
+      <div class="achievement" data-achievement="normal"><strong>🏁 Normal%</strong><span>Win in over 30 seconds, up to 5 minutes</span></div>
+      <div class="achievement" data-achievement="slow"><strong>🐢 SlowRun%</strong><span>Win after more than 5 minutes</span></div>
+      <div class="achievement" data-achievement="keys"><strong>⌨️ Keys%</strong><span>Win using only keyboard shortcuts</span></div>
+    </div>
+  </section>
   <div class="shortcut-hint">Hotkeys: Space = Flip • 1–4 = Buy Upgrade • R = Restart Run</div>
 </div>
 
@@ -771,6 +795,30 @@
   let timerRaf = null;
   let autoTimeout = null;
   let currentYRot = 0;
+
+  const ACHIEVEMENTS_KEY = "edge_speedrun_achievements_v1";
+  const achievementNames = ["any", "keyless", "f12", "normal", "slow", "keys"];
+  let unlockedAchievements = {};
+  try { unlockedAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || "{}") || {}; } catch (e) {}
+  const achievementList = document.getElementById("achievementList");
+  const achievementCount = document.getElementById("achievementCount");
+
+  function unlockAchievement(id) {
+    if (!achievementNames.includes(id) || unlockedAchievements[id]) return;
+    unlockedAchievements[id] = true;
+    try { localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(unlockedAchievements)); } catch (e) {}
+    renderAchievements();
+  }
+
+  function renderAchievements() {
+    let count = 0;
+    achievementList.querySelectorAll(".achievement").forEach(card => {
+      const unlocked = !!unlockedAchievements[card.dataset.achievement];
+      card.classList.toggle("unlocked", unlocked);
+      if (unlocked) count++;
+    });
+    achievementCount.textContent = count + " / " + achievementNames.length;
+  }
 
   const coin = document.getElementById("coin");
   const coinWrapper = document.getElementById("coinWrapper");
@@ -892,7 +940,9 @@
       finished: false,
       isFlipping: false,
       startTime: 0,
-      endTime: 0
+      endTime: 0,
+      keyboardShortcutUsed: false,
+      pointerUsed: false
     };
 
     currentYRot = 0;
@@ -913,6 +963,7 @@
     winModal.classList.remove("open");
 
     renderUI();
+    renderAchievements();
   }
 
   function renderUI() {
@@ -1131,6 +1182,12 @@
     const finalMs = state.endTime - state.startTime;
     const formatted = formatTime(finalMs);
 
+    if (finalMs <= 30000) unlockAchievement("any");
+    else if (finalMs <= 300000) unlockAchievement("normal");
+    else unlockAchievement("slow");
+    if (!state.keyboardShortcutUsed) unlockAchievement("keyless");
+    if (state.keyboardShortcutUsed && !state.pointerUsed) unlockAchievement("keys");
+
     timerDisplay.textContent = formatted;
     timerDisplay.classList.remove("running");
     resultText.textContent = "EDGE LANDED!";
@@ -1207,6 +1264,11 @@
     animateConfetti();
   }
 
+  // Mouse/touch use during a run disqualifies the keyboard-only achievement.
+  document.addEventListener("pointerdown", (e) => {
+    if (e.target.closest("button")) state.pointerUsed = true;
+  }, true);
+
   // Button listeners
   flipBtn.addEventListener("click", triggerFlip);
   restartBtn.addEventListener("click", resetRun);
@@ -1219,28 +1281,39 @@
 
   // Speedrunner Keyboard Shortcuts
   window.addEventListener("keydown", (e) => {
+    // F12 is detected as an achievement trigger; the browser's normal behavior is left alone.
+    if (e.key === "F12") {
+      unlockAchievement("f12");
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const key = e.key.toLowerCase();
 
     if (e.code === "Space") {
+      state.keyboardShortcutUsed = true;
       e.preventDefault();
       if (!state.finished) {
         triggerFlip();
       }
     } else if (key === "r") {
+      state.keyboardShortcutUsed = true;
       e.preventDefault();
       resetRun();
     } else if (!state.finished) {
       if (key === "1") {
+        state.keyboardShortcutUsed = true;
         e.preventDefault();
         buySpeed();
       } else if (key === "2") {
+        state.keyboardShortcutUsed = true;
         e.preventDefault();
         buyMult();
       } else if (key === "3") {
+        state.keyboardShortcutUsed = true;
         e.preventDefault();
         buyLuck();
       } else if (key === "4") {
+        state.keyboardShortcutUsed = true;
         e.preventDefault();
         buyAuto();
       }
