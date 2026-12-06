@@ -776,6 +776,8 @@
         <div class="achievement" data-achievement="slow"><strong>🐢 SlowRun%</strong><span>Win after more than 5 minutes</span></div>
         <div class="achievement" data-achievement="keys"><strong>⌨️ Keys%</strong><span>Win using only keyboard shortcuts</span></div>
         <div class="achievement" data-achievement="completion"><strong>💯 100%</strong><span>Get every upgrade</span></div>
+        <div class="achievement" data-achievement="low"><strong>🎲 Low%</strong><span>Win without buying any upgrades</span></div>
+        <div class="achievement" data-achievement="leastUpgrades"><strong>🪙 LeastUpgrades%</strong><span>Win after buying 1–3 upgrades</span></div>
       </div>
     </section>
   </div>
@@ -856,7 +858,7 @@
   let currentYRot = 0;
 
   const ACHIEVEMENTS_KEY = "edge_speedrun_achievements_v1";
-  const achievementNames = ["any", "keyless", "f12", "normal", "slow", "keys", "completion"];
+  const achievementNames = ["any", "keyless", "f12", "normal", "slow", "keys", "completion", "low", "leastUpgrades"];
   let unlockedAchievements = {};
   try { unlockedAchievements = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) || "{}") || {}; } catch (e) {}
   const achievementList = document.getElementById("achievementList");
@@ -994,6 +996,7 @@
       multLevel: 1,
       luckLevel: 0,
       autoBought: false,
+      upgradesBoughtCount: 0,
       autoSplitMs: null,
       luck1kSplitMs: null,
       started: false,
@@ -1108,6 +1111,7 @@
     if (state.flips < cost) return;
     state.flips -= cost;
     state.speedLevel++;
+    state.upgradesBoughtCount++;
     renderUI();
   }
 
@@ -1117,6 +1121,7 @@
     if (state.flips < cost) return;
     state.flips -= cost;
     state.multLevel++;
+    state.upgradesBoughtCount++;
     renderUI();
   }
 
@@ -1126,6 +1131,7 @@
     if (state.flips < cost) return;
     state.flips -= cost;
     state.luckLevel++;
+    state.upgradesBoughtCount++;
     if (state.luck1kSplitMs === null && LUCK_DENOMS[state.luckLevel] <= 1000) {
       state.luck1kSplitMs = getElapsedMs();
     }
@@ -1136,6 +1142,7 @@
     if (state.finished || state.autoBought || state.flips < AUTO_COST) return;
     state.flips -= AUTO_COST;
     state.autoBought = true;
+    state.upgradesBoughtCount++;
     state.autoSplitMs = getElapsedMs();
     renderUI();
     if (!state.isFlipping) {
@@ -1255,6 +1262,8 @@
     else unlockAchievement("slow");
     if (!state.keyboardShortcutUsed) unlockAchievement("keyless");
     if (state.keyboardShortcutUsed && !state.pointerUsed) unlockAchievement("keys");
+    if (state.upgradesBoughtCount === 0) unlockAchievement("low");
+    if (state.upgradesBoughtCount >= 1 && state.upgradesBoughtCount <= 3) unlockAchievement("leastUpgrades");
 
     timerDisplay.textContent = formatted;
     timerDisplay.classList.remove("running");
