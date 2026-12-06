@@ -438,6 +438,49 @@
   .achievement strong { display: block; font-size: .78rem; color: var(--gold); }
   .achievement span { display: block; color: var(--muted); font-size: .67rem; margin-top: 3px; }
 
+  .achievements-button {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border: 1px solid rgba(245, 200, 75, .35);
+    border-radius: 12px;
+    background: rgba(245, 200, 75, .09);
+    color: var(--gold);
+    font-size: .9rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .achievements-button:hover { background: rgba(245, 200, 75, .15); }
+  .achievement-button-count { font-size: .76rem; color: var(--muted); }
+  .achievement-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, .84);
+    backdrop-filter: blur(5px);
+  }
+  .achievement-modal-backdrop.open { display: flex; }
+  .achievement-dialog {
+    width: 100%;
+    max-width: 420px;
+    max-height: min(90dvh, 560px);
+    overflow-y: auto;
+    padding: 20px;
+    border: 1px solid #353535;
+    border-radius: 20px;
+    background: #1a1a1a;
+    box-shadow: 0 24px 60px rgba(0,0,0,.8);
+  }
+  .achievement-progress { margin: 2px 0 10px; color: var(--muted); font-size: .76rem; }
+  .achievement-dialog .achievement-list { margin-top: 0; }
+
   .shortcut-hint {
     text-align: center;
     font-size: 0.7rem;
@@ -709,17 +752,26 @@
     </button>
   </div>
 
-  <section class="achievements" aria-label="Achievements">
-    <div class="upgrades-header"><span class="upgrades-title">Achievements</span><span class="stat-label" id="achievementCount">0 / 6</span></div>
-    <div class="achievement-list" id="achievementList">
-      <div class="achievement" data-achievement="any"><strong>⚡ Any%</strong><span>Win in 30 seconds or less</span></div>
-      <div class="achievement" data-achievement="keyless"><strong>🖱️ Keyless%</strong><span>Win without keyboard shortcuts</span></div>
-      <div class="achievement" data-achievement="f12"><strong>🕵️ F12%</strong><span>Press F12 during a run</span></div>
-      <div class="achievement" data-achievement="normal"><strong>🏁 Normal%</strong><span>Win in over 30 seconds, up to 5 minutes</span></div>
-      <div class="achievement" data-achievement="slow"><strong>🐢 SlowRun%</strong><span>Win after more than 5 minutes</span></div>
-      <div class="achievement" data-achievement="keys"><strong>⌨️ Keys%</strong><span>Win using only keyboard shortcuts</span></div>
-    </div>
-  </section>
+  <button class="achievements-button" id="openAchievementsBtn" type="button">
+    <span>🏆 Achievements</span><span class="achievement-button-count" id="achievementButtonCount">0 / 6</span>
+  </button>
+  <div class="achievement-modal-backdrop" id="achievementsModal" role="dialog" aria-modal="true" aria-labelledby="achievementsModalTitle">
+    <section class="achievement-dialog">
+      <div class="upgrades-header">
+        <span class="upgrades-title" id="achievementsModalTitle">Achievements</span>
+        <button class="reset-link" id="closeAchievementsBtn" type="button" aria-label="Close achievements">✕ Close</button>
+      </div>
+      <div class="achievement-progress" id="achievementCount">0 / 6 unlocked</div>
+      <div class="achievement-list" id="achievementList">
+        <div class="achievement" data-achievement="any"><strong>⚡ Any%</strong><span>Win in 30 seconds or less</span></div>
+        <div class="achievement" data-achievement="keyless"><strong>🖱️ Keyless%</strong><span>Win without keyboard shortcuts</span></div>
+        <div class="achievement" data-achievement="f12"><strong>🕵️ F12%</strong><span>Press F12 during a run</span></div>
+        <div class="achievement" data-achievement="normal"><strong>🏁 Normal%</strong><span>Win in over 30 seconds, up to 5 minutes</span></div>
+        <div class="achievement" data-achievement="slow"><strong>🐢 SlowRun%</strong><span>Win after more than 5 minutes</span></div>
+        <div class="achievement" data-achievement="keys"><strong>⌨️ Keys%</strong><span>Win using only keyboard shortcuts</span></div>
+      </div>
+    </section>
+  </div>
   <div class="shortcut-hint">Hotkeys: Space = Flip • 1–4 = Buy Upgrade • R = Restart Run</div>
 </div>
 
@@ -817,7 +869,8 @@
       card.classList.toggle("unlocked", unlocked);
       if (unlocked) count++;
     });
-    achievementCount.textContent = count + " / " + achievementNames.length;
+    achievementCount.textContent = count + " / " + achievementNames.length + " unlocked";
+    document.getElementById("achievementButtonCount").textContent = count + " / " + achievementNames.length;
   }
 
   const coin = document.getElementById("coin");
@@ -1268,6 +1321,23 @@
   document.addEventListener("pointerdown", (e) => {
     if (e.target.closest("button")) state.pointerUsed = true;
   }, true);
+
+  // Achievements dialog
+  const achievementsModal = document.getElementById("achievementsModal");
+  document.getElementById("openAchievementsBtn").addEventListener("click", () => {
+    achievementsModal.classList.add("open");
+    document.getElementById("closeAchievementsBtn").focus();
+  });
+  document.getElementById("closeAchievementsBtn").addEventListener("click", () => {
+    achievementsModal.classList.remove("open");
+    document.getElementById("openAchievementsBtn").focus();
+  });
+  achievementsModal.addEventListener("click", (e) => {
+    if (e.target === achievementsModal) achievementsModal.classList.remove("open");
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") achievementsModal.classList.remove("open");
+  });
 
   // Button listeners
   flipBtn.addEventListener("click", triggerFlip);
