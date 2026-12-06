@@ -879,6 +879,41 @@
 
 <script>
 (() => {
+  // Load the WAV files directly from the supplied GitHub Gist URLs.
+  const SOUND_URLS = {
+    achievement: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Achievement.wav",
+    coinflip: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Coinflip.wav",
+    edgeWin: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Edge_win.wav",
+    reset: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Reset.wav",
+    upgrade: "https://gist.githubusercontent.com/niklas-h1y/c6948beb2347fbc518ed05adb0d00eba/raw/ff5d3496410f4d0ead3a40a7cb158c18c8fcc7bd/Upgrade.wav"
+  };
+  const sounds = {};
+  Object.entries(SOUND_URLS).forEach(async ([name, url]) => {
+    try {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Sound fetch failed (${response.status}): ${name}`);
+      const wavBlob = await response.blob();
+      const objectUrl = URL.createObjectURL(wavBlob);
+      const audio = new Audio(objectUrl);
+      audio.preload = "auto";
+      sounds[name] = audio;
+    } catch (error) {
+      console.warn(`Could not load ${name} sound:`, error);
+    }
+  });
+
+  function playSound(name) {
+    const audio = sounds[name];
+    if (!audio) return;
+    try {
+      audio.currentTime = 0;
+      const playback = audio.play();
+      if (playback?.catch) playback.catch(error => console.warn(`Could not play ${name} sound:`, error));
+    } catch (error) {
+      console.warn(`Could not play ${name} sound:`, error);
+    }
+  }
+
   const LUCK_DENOMS = [
     6000, 4000, 2600, 1700, 1100, 750,
     500, 340, 230, 160, 115, 85, 70
@@ -937,6 +972,7 @@
   function unlockAchievement(id) {
     if (!achievementNames.includes(id) || unlockedAchievements[id]) return;
     unlockedAchievements[id] = true;
+    playSound("achievement");
     try { localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(unlockedAchievements)); } catch (e) {}
     renderAchievements();
 
@@ -1074,6 +1110,7 @@
   }
 
   function resetRun(userInitiated = false) {
+    if (userInitiated) playSound("reset");
     if (userInitiated && !state.finished) {
       restartStreak++;
       if (restartStreak >= 10) unlockAchievement("ragequit");
@@ -1202,6 +1239,7 @@
     state.speedLevel++;
     state.upgradesBoughtCount++;
     renderUI();
+    playSound("upgrade");
   }
 
   function buyMult() {
@@ -1212,6 +1250,7 @@
     state.multLevel++;
     state.upgradesBoughtCount++;
     renderUI();
+    playSound("upgrade");
   }
 
   function buyLuck() {
@@ -1225,6 +1264,7 @@
       state.luck1kSplitMs = getElapsedMs();
     }
     renderUI();
+    playSound("upgrade");
   }
 
   function buyAuto() {
@@ -1237,10 +1277,12 @@
     if (!state.isFlipping) {
       triggerFlip();
     }
+    playSound("upgrade");
   }
 
   function triggerFlip(manual = false) {
     if (state.isFlipping || state.finished) return;
+    playSound("coinflip");
     startTimerIfNeeded();
     if (manual) {
       const manualFlipAt = performance.now();
@@ -1346,6 +1388,7 @@
   }
 
   function handleEdgeWin() {
+    playSound("edgeWin");
     state.finished = true;
     state.endTime = performance.now();
     if (timerRaf) cancelAnimationFrame(timerRaf);
